@@ -1,0 +1,6 @@
+#!/bin/bash
+# fake ssh for testing: handles -O check/exit, otherwise runs the last arg locally in $FAKE_HOME
+args=("$@")
+for a in "$@"; do [ "$a" = "-O" ] && exit 0; done
+cmd="${args[-1]}"
+cd "$FAKE_HOME" && HOME="$FAKE_HOME" PATH="$(dirname "$0"):$PATH" eval "$cmd"

@@ -1,0 +1,1 @@
+export FCCDICTSDIR=/nonexistent
