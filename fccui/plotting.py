@@ -90,3 +90,60 @@ def _tex(label: str) -> str:
         label, unit = label.split(" [", 1)
         unit = " [" + unit
     return "$" + label.replace("#", "\\").replace(" ", "\\ ") + "$" + unit
+
+
+# --------------------------------------------------------------------------
+# Fitting the Z peak
+# --------------------------------------------------------------------------
+@dataclass
+class PeakFit:
+    mass: float
+    mass_err: float
+    width: float        # Breit-Wigner width Gamma (natural width + radiation tails)
+    width_err: float
+    sigma: float        # Gaussian detector resolution
+    sigma_err: float
+    chi2_ndf: float
+    window: tuple[float, float]
+    x: np.ndarray       # curve to draw
+    y: np.ndarray
+
+
+def fit_peak(h: Hist, window: tuple[float, float] = (80.0, 100.0)) -> PeakFit | None:
+    """Fit a Voigt shape (Breit-Wigner smeared by a Gaussian) plus a flat background.
+
+    * The Breit-Wigner is the natural line shape of an unstable particle;
+      its width is Gamma_Z (about 2.5 GeV), though photon radiation in real
+      events adds a tail and pulls the fitted value around a little.
+    * The Gaussian stands for the detector's momentum resolution.
+    """
+    from scipy.optimize import curve_fit
+    from scipy.special import voigt_profile
+
+    c = h.centers
+    sel = (c >= window[0]) & (c <= window[1])
+    x, y = c[sel], h.counts[sel]
+    if y.sum() < 50:
+        return None
+    bw = float(h.edges[1] - h.edges[0])
+
+    def model(x, n, m, gamma, sigma, b):
+        return n * bw * voigt_profile(x - m, abs(sigma), abs(gamma) / 2) + b
+
+    p0 = [y.sum(), float(x[np.argmax(y)]), 2.5, 0.3, float(np.median(y[:5]))]
+    err = np.sqrt(np.maximum(y, 1))
+    try:
+        p, cov = curve_fit(model, x, y, p0=p0, sigma=err, absolute_sigma=True, maxfev=20000)
+    except (RuntimeError, ValueError):
+        return None
+    perr = np.sqrt(np.diag(cov))
+    chi2 = float((((y - model(x, *p)) / err) ** 2).sum())
+    xs = np.linspace(window[0], window[1], 600)
+    return PeakFit(mass=p[1], mass_err=perr[1], width=abs(p[2]), width_err=perr[2],
+                   sigma=abs(p[3]), sigma_err=perr[3], chi2_ndf=chi2 / max(len(x) - 5, 1),
+                   window=window, x=xs, y=model(xs, *p))
+
+
+def draw_fit(fit: PeakFit, ax, color: str = "#ffb547") -> None:
+    ax.plot(fit.x, fit.y, color=color, linewidth=1.6, label="Voigt fit")
+    ax.legend(loc="upper left", frameon=False, fontsize=9)

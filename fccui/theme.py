@@ -33,8 +33,8 @@ body::before {{
   background:
     radial-gradient(ellipse at 70% -10%, rgba(62,232,255,.12), transparent 55%),
     radial-gradient(ellipse at 0% 110%, rgba(62,232,255,.07), transparent 50%),
-    linear-gradient(rgba(62,232,255,.035) 1px, transparent 1px) 0 0/40px 40px,
-    linear-gradient(90deg, rgba(62,232,255,.035) 1px, transparent 1px) 0 0/40px 40px;
+    linear-gradient(rgba(62,232,255,.02) 1px, transparent 1px) 0 0/48px 48px,
+    linear-gradient(90deg, rgba(62,232,255,.02) 1px, transparent 1px) 0 0/40px 40px;
 }}
 .hud-title {{ font-family: 'Orbitron', sans-serif; letter-spacing: .18em; text-transform: uppercase; }}
 .hud-label {{ font-family: 'Orbitron', sans-serif; font-size: 11px; letter-spacing: .22em;
@@ -65,9 +65,11 @@ body::before {{
 .q-btn {{ letter-spacing: .12em; font-family: 'Orbitron'; font-size: 11px; border-radius: 8px; }}
 .hud-btn {{ box-shadow: 0 0 14px rgba(62,232,255,.35); }}
 .hud-btn:hover {{ box-shadow: 0 0 26px rgba(62,232,255,.65); }}
-.q-tab {{ justify-content: flex-start; border-radius: 10px; margin: 2px 8px; color: var(--muted); }}
+.q-tab {{ justify-content: flex-start; border-radius: 10px; margin: 2px 10px; padding: 0 14px; min-height: 44px; color: var(--muted); }}
+.q-tab .q-tab__content {{ justify-content: flex-start; gap: 12px; }}
+.q-tab:hover {{ color: var(--text); background: rgba(62,232,255,.04); }}
 .q-tab--active {{ color: var(--cyan) !important; background: rgba(62,232,255,.08); box-shadow: inset 3px 0 0 var(--cyan); }}
-.q-tab__label {{ font-family: 'Orbitron'; font-size: 11px; letter-spacing: .16em; }}
+.q-tab__label {{ font-family: 'Orbitron'; font-size: 11px; letter-spacing: .16em; text-transform: none; }}
 .q-tab-panels, .q-tab-panel {{ background: transparent !important; }}
 .hud-log {{ background: rgba(0,0,0,.55) !important; border: 1px solid rgba(62,232,255,.18); border-radius: 10px;
            color: #9feaff; font-family: 'JetBrains Mono', monospace; font-size: 12px; }}
@@ -79,20 +81,20 @@ body::before {{
 .q-linear-progress {{ color: var(--cyan) !important; }}
 pre, .nicegui-code {{ background: rgba(0,0,0,.5) !important; border: 1px solid rgba(62,232,255,.15); border-radius: 10px; }}
 .stat-value {{ font-family: 'Orbitron'; font-size: 26px; color: var(--cyan); text-shadow: 0 0 12px rgba(62,232,255,.6); }}
+.side-info {{ font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); line-height: 1.7; }}
+.side-info b {{ color: var(--text); font-weight: 500; }}
+.hud-table .q-table__bottom, .hud-table thead tr {{ border-color: rgba(62,232,255,.15) !important; }}
+.hud-table tbody td {{ border-color: rgba(62,232,255,.07) !important; }}
+.clickable tbody tr {{ cursor: pointer; }}
 .stat-unit {{ font-size: 12px; color: var(--muted); margin-left: 4px; }}
 
 /* the arc-reactor style status ring */
 .ring {{ width: 34px; height: 34px; border-radius: 50%; position: relative; }}
 .ring::before, .ring::after {{ content: ''; position: absolute; border-radius: 50%; }}
-.ring::before {{ inset: 0; border: 2px solid currentColor; border-top-color: transparent; animation: spin 2.4s linear infinite; }}
-.ring::after  {{ inset: 9px; background: currentColor; box-shadow: 0 0 14px currentColor, 0 0 30px currentColor; animation: pulse 2s ease-in-out infinite; }}
+.ring::before {{ inset: 0; border: 2px solid currentColor; border-top-color: transparent; animation: spin 8s linear infinite; opacity: .8; }}
+.ring::after  {{ inset: 9px; background: currentColor; box-shadow: 0 0 10px currentColor; }}
 .ring.ok {{ color: var(--cyan); }} .ring.off {{ color: var(--red); }} .ring.wait {{ color: var(--amber); }}
 @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
-@keyframes pulse {{ 50% {{ opacity: .45; }} }}
-.scan {{ position: fixed; left: 0; right: 0; height: 2px; top: 0; z-index: 9999; pointer-events: none;
-        background: linear-gradient(90deg, transparent, var(--cyan), transparent); opacity: .5;
-        animation: scan 6s linear infinite; }}
-@keyframes scan {{ 0% {{ top: 0; }} 100% {{ top: 100%; }} }}
 """
 
 # Quasar component defaults so every input/select looks the same.
@@ -109,7 +111,6 @@ def apply() -> None:
     ui.number.default_props(FIELD_PROPS)
     ui.select.default_props(FIELD_PROPS + " popup-content-class=bg-[#0b1220]")
     ui.switch.default_props("color=cyan dark")
-    ui.html('<div class="scan"></div>')
 
 
 def card():

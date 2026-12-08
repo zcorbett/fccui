@@ -160,3 +160,19 @@ class Remote:
         out = await self.run(cmd, key4hep=True)
         # Keep only lines that look like sample names (drops setup chatter).
         return [ln for ln in out.splitlines() if re.fullmatch(r"[A-Za-z0-9_.-]+", ln)]
+
+    async def list_files(self, folder: str, depth: int = 4) -> list[dict]:
+        """List files under a folder on lxplus: path, size in bytes, modified time."""
+        cmd = (f"cd {shlex.quote(folder)} 2>/dev/null && find . -maxdepth {int(depth)} -type f "
+               "-printf '%P\\t%s\\t%TY-%Tm-%Td %TH:%TM\\n' | sort")
+        out = await self.run(cmd)
+        rows = []
+        for line in out.splitlines():
+            parts = line.split("\t")
+            if len(parts) == 3 and parts[1].isdigit():
+                rows.append({"path": parts[0], "size": int(parts[1]), "modified": parts[2]})
+        return rows
+
+    async def read_text(self, remote_path: str, max_bytes: int = 200_000) -> str:
+        """Read the start of a text file on lxplus."""
+        return await self.run(f"head -c {int(max_bytes)} {shlex.quote(remote_path)}")

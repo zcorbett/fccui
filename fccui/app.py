@@ -16,6 +16,7 @@ from nicegui import ui
 from fccui import plotting, theme
 from fccui.analyses.zmumu import OUTPUT_DIR, ZmumuOptions, histmaker_script
 from fccui.config import Settings
+from fccui.history import History
 from fccui.remote import Remote, RemoteError
 from fccui.terminal import PtySession, local_argv, lxplus_argv
 
@@ -42,7 +43,9 @@ def page_title(title: str, subtitle: str) -> None:
 
 def stat(label: str, unit: str = ""):
     with ui.column().classes("gap-0"):
-        theme.label(label)
+        lab = theme.label(label)
+        if any(ch in label for ch in "ΓσμΣ"):  # keep Greek letters lower-case
+            lab.style("text-transform: none")
         with ui.row().classes("items-baseline gap-0"):
             value = ui.label("—").classes("stat-value")
             ui.label(unit).classes("stat-unit")
@@ -85,11 +88,25 @@ def index() -> None:
 
     with ui.left_drawer(value=True, fixed=True).classes("hud-drawer pt-6").props("width=230"):
         theme.label("Modules").classes("px-6 mb-2")
-        with ui.tabs().props("vertical dense no-caps").classes("w-full") as tabs:
+        with ui.tabs().props("vertical inline-label no-caps indicator-color=transparent").classes("w-full") as tabs:
             t_connect = ui.tab("Connect", icon="hub")
             t_term = ui.tab("Terminal", icon="terminal")
             t_samples = ui.tab("Samples", icon="blur_on")
             t_zmumu = ui.tab("Z → μμ", icon="insights")
+            t_files = ui.tab("Files", icon="folder_open")
+        ui.separator().classes("my-6 opacity-20")
+        theme.label("Session").classes("px-6 mb-2")
+        info = ui.html("").classes("side-info px-6")
+
+        def update_info() -> None:
+            info.set_content(
+                f"user&nbsp;&nbsp;&nbsp;<b>{settings.username or '—'}</b><br>"
+                f"host&nbsp;&nbsp;&nbsp;<b>{settings.host}</b><br>"
+                f"stack&nbsp;&nbsp;<b>{settings.key4hep_release or 'latest'}</b><br>"
+                f"prod&nbsp;&nbsp;&nbsp;<b>{settings.prod_tag.strip('/').split('/')[1] if settings.prod_tag.count('/') >= 2 else settings.prod_tag}</b><br>"
+                f"work&nbsp;&nbsp;&nbsp;<b>~/{settings.remote_workdir}</b>")
+        update_info()
+        ui.timer(3.0, update_info)
 
     with ui.tab_panels(tabs, value=t_connect).props("animated transition-prev=fade transition-next=fade") \
             .classes("w-full max-w-6xl mx-auto"):
@@ -101,6 +118,8 @@ def index() -> None:
             samples_panel()
         with ui.tab_panel(t_zmumu):
             zmumu_panel()
+        with ui.tab_panel(t_files):
+            files_panel()
 
     # The terminal starts the first time its panel is shown (xterm.js needs to be visible).
     tabs.on_value_change(lambda e: open_terminal() if e.value == "Terminal" else None)
@@ -288,11 +307,11 @@ def zmumu_panel() -> None:
     page_title("Z → μμ", "Reconstruct the Z boson from muon pairs.")
     explain("What does this analysis do?", """
 **Physics.** A Z boson decaying to μ⁺μ⁻: add up the two muons' four-momenta and
-the invariant mass of the pair peaks at the Z mass, about 91.2 GeV.
+the invariant mass of the pair peaks at the Z mass, about 91.19 GeV.
 
 **Software.** Pressing *Run* does what you would do by hand:
 
-1. Writes a **histmaker** script (preview below) and copies it to lxplus.
+1. Writes a **histmaker** script (see *Analysis script*) and copies it to lxplus.
 2. On lxplus: loads Key4hep and runs `fccanalysis run histmaker_zmumu.py`.
    FCCAnalyses finds the sample's EDM4hep files on EOS (CERN's disk storage),
    loops over the events with ROOT's RDataFrame, applies your selection and
@@ -300,86 +319,128 @@ the invariant mass of the pair peaks at the Z mass, about 91.2 GeV.
 3. Copies the output ROOT file back here and draws it with Python
    (`uproot` + `matplotlib`, no ROOT needed on your side).
 
+**The fit.** The orange curve is a *Voigt* shape: a Breit-Wigner (the natural
+line shape of an unstable particle, width Γ) smeared by a Gaussian (the
+detector resolution σ). The fitted mass should land near 91.19 GeV and Γ near
+2.5 GeV; photons radiated by the muons add a low-mass tail that nudges both.
+
 Start with a small **fraction** (0.001) so a run takes a minute or two.
 """)
+    results_dir = lambda: Path(settings.local_results).expanduser() / "zmumu"  # noqa: E731
+    history = lambda: History(results_dir())  # noqa: E731
+    current: dict[str, Path | None] = {"file": None}
+
     with ui.row().classes("w-full gap-4 items-stretch no-wrap"):
-        with theme.card().classes("shrink-0").style("width: 360px"):
+        with theme.card().classes("shrink-0").style("width: 340px"):
             theme.label("Parameters")
             ui.input("Sample").bind_value(opts, "sample").classes("w-full mono")
             with ui.grid(columns=2).classes("w-full gap-3"):
-                ui.number("Fraction", min=1e-5, max=1, step=0.001, format="%.4f").bind_value(opts, "fraction")
+                ui.number("Fraction", min=1e-5, max=1, step=0.001, format="%.4f").bind_value(opts, "fraction") \
+                    .tooltip("Share of the sample's events to process. 0.001 is a quick test.")
                 ui.number("Min muon p [GeV]", min=0, step=1).bind_value(opts, "min_muon_p")
                 ui.number("Mass min [GeV]").bind_value(opts, "mass_min")
                 ui.number("Mass max [GeV]").bind_value(opts, "mass_max")
                 ui.number("Bins", format="%d").bind_value(opts, "mass_bins")
                 ui.number("CPU cores", min=1, max=8, step=1, format="%d").bind_value(opts, "n_cpus")
-            run_btn = theme.button("Run on lxplus", "rocket_launch").classes("w-full mt-2")
-            with ui.row().classes("w-full"):
-                load_btn = theme.button("Last result", "history", primary=False).classes("flex-grow")
-                preview_btn = theme.button("Script", "code", primary=False).classes("flex-grow")
-            progress = ui.linear_progress(show_value=False).props("indeterminate color=cyan").classes("w-full")
+            run_btn = theme.button("Run on lxplus", "rocket_launch").classes("w-full mt-3")
+            with ui.row().classes("w-full items-center gap-2 mt-1"):
+                progress = ui.linear_progress(show_value=False).props("indeterminate color=cyan rounded") \
+                    .classes("flex-grow")
+                elapsed = ui.label("").classes("mono text-xs text-[var(--muted)]")
             progress.visible = False
+            phase = ui.label("Ready.").classes("mono text-xs text-[var(--muted)]")
 
-        with theme.card().classes("flex-grow"):
+        with theme.card().classes("flex-grow min-w-0"):
             with ui.row().classes("w-full items-center"):
                 theme.label("Result")
                 ui.space()
-                which = ui.select(["zmumu_m", "zmumu_p", "muons_p", "muons_n"], value="zmumu_m").classes("w-40")
+                which = ui.select(["zmumu_m", "zmumu_p", "muons_p", "muons_n"], value="zmumu_m").classes("w-36")
+                fit_sw = ui.switch("fit", value=True)
                 logy = ui.switch("log y")
-            with ui.row().classes("w-full gap-10 my-2"):
-                s_pairs = stat("Entries")
-                s_peak = stat("Peak", "GeV")
-                s_mean = stat("Mean 86–96", "GeV")
-                s_rms = stat("RMS 86–96", "GeV")
+            with ui.row().classes("w-full gap-8 my-1"):
+                s_entries = stat("Entries")
+                s_mass = stat("m(Z) fit", "GeV")
+                s_width = stat("Γ fit", "GeV")
+                s_sigma = stat("σ resolution", "GeV")
+            fit_detail = ui.label("").classes("mono text-xs text-[var(--muted)]")
             with theme.mpl_context():
-                plot = ui.matplotlib(figsize=(8, 4.2)).classes("w-full")
+                plot = ui.matplotlib(figsize=(8, 4.0)).classes("w-full")
+            empty = ui.label("No result yet. Press Run on lxplus, or pick a past run below.") \
+                .classes("text-[var(--muted)] self-center my-6")
             path_label = ui.label("").classes("mono text-xs text-[var(--muted)]")
+
+    with theme.card().classes("mt-4"):
+        theme.label("Run history")
+        hist_table = ui.table(
+            columns=[
+                {"name": "time", "label": "When", "field": "time", "align": "left"},
+                {"name": "sample", "label": "Sample", "field": "sample", "align": "left"},
+                {"name": "fraction", "label": "Fraction", "field": "fraction"},
+                {"name": "entries", "label": "Entries", "field": "entries"},
+                {"name": "mass", "label": "m(Z) [GeV]", "field": "mass"},
+                {"name": "secs", "label": "Run time", "field": "secs"},
+            ],
+            rows=[], row_key="file", pagination=5,
+        ).props("dark flat dense").classes("w-full mono hud-table clickable")
 
     with ui.expansion("Analysis script", icon="code").classes("w-full hud-explain mt-4") as script_box:
         script_view = ui.code("", language="python").classes("w-full")
-    theme.label("Run log").classes("mt-4")
-    log = ui.log(max_lines=2000).classes("w-full h-56 hud-log")
+    with ui.expansion("Run log", icon="receipt_long").classes("w-full hud-explain mt-2") as log_box:
+        log = ui.log(max_lines=3000).classes("w-full h-72 hud-log")
 
     def script_text() -> str:
         opts.mass_bins, opts.n_cpus = int(opts.mass_bins), int(opts.n_cpus)
         return histmaker_script(opts, settings.prod_tag, settings.proc_dict)
 
-    def preview() -> None:
-        script_view.set_content(script_text())
-        script_box.open()
-    preview_btn.on_click(preview)
+    script_box.on_value_change(lambda e: e.value and script_view.set_content(script_text()))
 
-    def local_file() -> Path:
-        return Path(settings.local_results).expanduser() / "zmumu" / f"{opts.sample}.root"
+    def refresh_history() -> None:
+        rows = []
+        for r in history().load():
+            rows.append({**r, "fraction": f"{r['fraction']:g}", "entries": f"{r['entries']:,}",
+                         "mass": f"{r['mass']:.3f}" if r.get("mass") else "—", "secs": f"{r['secs']:.0f} s"})
+        hist_table.rows = rows
+        hist_table.update()
 
-    def show(path: Path) -> None:
-        if not path.exists():
-            ui.notify(f"No result yet at {path}", type="warning")
+    def show(path: Path | None) -> None:
+        current["file"] = path
+        if path is None or not path.exists():
+            plot.visible, empty.visible = False, True
             return
         try:
             h = plotting.read_hist(path, which.value)
         except KeyError:
             ui.notify(f"Histogram {which.value} not in {path.name}", type="warning")
             return
+        fit = plotting.fit_peak(h) if (h.name == "zmumu_m" and fit_sw.value) else None
         with theme.mpl_context():
             fig = plot.figure
             fig.clear()
             fig.set_facecolor(theme.PANEL)
             ax = fig.add_subplot(111)
             plotting.draw(h, ax, logy=logy.value)
+            if fit:
+                plotting.draw_fit(fit, ax, color=theme.AMBER)
             fig.tight_layout()
             plot.update()
-        s = plotting.peak_summary(h)
-        s_pairs.text = f"{int(s['entries']):,}"
-        is_mass = h.name == "zmumu_m" and "peak" in s
-        s_peak.text = f"{s['peak']:.2f}" if is_mass else "—"
-        s_mean.text = f"{s['mean_in_window']:.2f}" if is_mass else "—"
-        s_rms.text = f"{s['rms_in_window']:.2f}" if is_mass else "—"
+        plot.visible, empty.visible = True, False
+        s_entries.text = f"{int(h.entries):,}"
+        s_mass.text = f"{fit.mass:.3f}" if fit else "—"
+        s_width.text = f"{fit.width:.2f}" if fit else "—"
+        s_sigma.text = f"{fit.sigma:.2f}" if fit else "—"
+        fit_detail.text = (f"fit {fit.window[0]:.0f}–{fit.window[1]:.0f} GeV · m = {fit.mass:.3f} ± {fit.mass_err:.3f}"
+                           f" · Γ = {fit.width:.2f} ± {fit.width_err:.2f} · σ = {fit.sigma:.2f} ± {fit.sigma_err:.2f}"
+                           f" · χ²/ndf = {fit.chi2_ndf:.2f}") if fit else ""
         path_label.text = str(path)
 
-    which.on_value_change(lambda: show(local_file()))
-    logy.on_value_change(lambda: show(local_file()))
-    load_btn.on_click(lambda: show(local_file()))
+    def latest() -> Path | None:
+        runs = history().load()
+        return Path(runs[0]["file"]) if runs else None
+
+    which.on_value_change(lambda: show(current["file"]))
+    logy.on_value_change(lambda: show(current["file"]))
+    fit_sw.on_value_change(lambda: show(current["file"]))
+    hist_table.on("row-click", lambda e: show(Path(e.args[1]["file"])))
 
     async def run_analysis() -> None:
         if not await remote.is_connected():
@@ -388,33 +449,187 @@ Start with a small **fraction** (0.001) so a run takes a minute or two.
         run_btn.disable()
         progress.visible = True
         log.clear()
+        log_box.open()
         workdir = f"{settings.remote_workdir}/zmumu"
         text = script_text()
-        script_view.set_content(text)
         started = time.time()
+        ticker = ui.timer(1.0, lambda: elapsed.set_text(f"{time.time() - started:.0f} s"))
+
+        def step(msg: str) -> None:
+            phase.text = msg
+            log.push(f"▸ {msg}")
         try:
-            log.push(f"▸ uploading histmaker_zmumu.py → lxplus:~/{workdir}/")
+            step(f"Uploading script to ~/{workdir}/")
             if not await guarded(log, remote.upload_text(f"{workdir}/histmaker_zmumu.py", text)):
                 return
-            log.push(f"▸ loading Key4hep {settings.key4hep_release}, running fccanalysis…")
+            step(f"Running fccanalysis (Key4hep {settings.key4hep_release})")
             code = await remote.stream("fccanalysis run histmaker_zmumu.py", log.push,
                                        key4hep=True, cwd=workdir)
             if code != 0:
-                log.push(f"✖ fccanalysis failed (exit code {code}).")
-                ui.notify("The analysis failed on lxplus. The end of the log says why.", type="negative")
+                phase.text = f"fccanalysis failed (exit code {code}). See the run log."
+                ui.notify("The analysis failed on lxplus. The end of the run log says why.", type="negative")
                 return
-            remote_out = f"{workdir}/{OUTPUT_DIR}/{opts.sample}.root"
-            log.push(f"▸ retrieving {remote_out}")
-            if not await guarded(log, remote.download(remote_out, local_file())):
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+            local = results_dir() / "runs" / f"{stamp}_{opts.sample}.root"
+            step("Retrieving results")
+            if not await guarded(log, remote.download(f"{workdir}/{OUTPUT_DIR}/{opts.sample}.root", local)):
                 return
-            log.push(f"✔ complete in {time.time() - started:.0f} s → {local_file()}")
+            secs = time.time() - started
+            h = plotting.read_hist(local, "zmumu_m")
+            fit = plotting.fit_peak(h)
+            history().add({"time": datetime.now().strftime("%d %b %H:%M"), "sample": opts.sample,
+                           "fraction": opts.fraction, "entries": int(h.entries),
+                           "mass": fit.mass if fit else None, "secs": secs, "file": str(local)})
+            phase.text = f"Done in {secs:.0f} s."
+            log.push(f"✔ complete in {secs:.0f} s → {local}")
             which.value = "zmumu_m"
-            show(local_file())
+            refresh_history()
+            show(local)
             ui.notify("Analysis complete", type="positive")
         finally:
+            ticker.cancel()
             run_btn.enable()
             progress.visible = False
     run_btn.on_click(run_analysis)
+
+    refresh_history()
+    show(latest())
+
+
+# --------------------------------------------------------------------------
+# Files
+# --------------------------------------------------------------------------
+TEXT_SUFFIXES = {".py", ".txt", ".log", ".json", ".yaml", ".yml", ".sh", ".h", ".cc", ".cpp", ".md", ".cfg"}
+
+
+def files_panel() -> None:
+    page_title("Files", "What the console has written on lxplus.")
+    explain("What's in here?", """
+Everything the console runs on lxplus happens inside your work folder
+(`~/fccui-work` unless you changed it). Each analysis gets a sub-folder with its
+generated script and an `outputs/` folder with the ROOT files FCCAnalyses wrote.
+
+Click a file to preview it. Text files open right here. ROOT files are copied
+to this computer and you can draw any histogram inside them.
+""")
+    with ui.row().classes("w-full gap-4 items-stretch no-wrap"):
+        with theme.card().classes("shrink-0").style("width: 56%"):
+            with ui.row().classes("w-full items-center"):
+                theme.label("Work folder")
+                ui.space()
+                refresh_btn = theme.button("Refresh", "refresh", primary=False)
+            table = ui.table(
+                columns=[
+                    {"name": "path", "label": "File", "field": "path", "align": "left", "sortable": True},
+                    {"name": "size", "label": "Size", "field": "size_h"},
+                    {"name": "modified", "label": "Modified", "field": "modified", "sortable": True},
+                ],
+                rows=[], row_key="path", pagination=12,
+            ).props("dark flat dense").classes("w-full mono hud-table clickable")
+        with theme.card().classes("flex-grow min-w-0"):
+            with ui.row().classes("w-full items-center"):
+                title = ui.label("Select a file").classes("hud-label min-w-0").style("overflow-wrap: anywhere")
+                ui.space()
+                hist_pick = ui.select([], label="Histogram").classes("w-48")
+                hist_pick.visible = False
+                dl_btn = theme.button("Save copy", "download", primary=False)
+                dl_btn.visible = False
+            text_view = ui.code("", language="python").classes("w-full")
+            text_view.visible = False
+            with theme.mpl_context():
+                plot = ui.matplotlib(figsize=(7, 3.8)).classes("w-full")
+            plot.visible = False
+            where = ui.label("").classes("mono text-xs text-[var(--muted)]")
+
+    state: dict[str, Path | str | None] = {"remote": None, "local": None}
+
+    def human(n: int) -> str:
+        for unit in ("B", "kB", "MB", "GB"):
+            if n < 1024:
+                return f"{n:.0f} {unit}"
+            n /= 1024
+        return f"{n:.1f} TB"
+
+    async def refresh() -> None:
+        refresh_btn.props("loading")
+        try:
+            rows = await remote.list_files(settings.remote_workdir)
+            table.rows = [{**r, "size_h": human(r["size"])} for r in rows]
+            table.update()
+            if not rows:
+                ui.notify("Nothing there yet. Run an analysis first.", type="info")
+        except RemoteError as e:
+            ui.notify(f"Could not list files: {e}", type="negative", multi_line=True)
+        finally:
+            refresh_btn.props(remove="loading")
+    refresh_btn.on_click(refresh)
+
+    def draw(name: str) -> None:
+        if not name or not state["local"]:
+            return
+        h = plotting.read_hist(Path(state["local"]), name)
+        with theme.mpl_context():
+            fig = plot.figure
+            fig.clear()
+            fig.set_facecolor(theme.PANEL)
+            plotting.draw(h, fig.add_subplot(111))
+            fig.tight_layout()
+            plot.update()
+        plot.visible = True
+    hist_pick.on_value_change(lambda e: draw(e.value))
+
+    async def open_file(row: dict) -> None:
+        rel = row["path"]
+        remote_path = f"{settings.remote_workdir}/{rel}"
+        state["remote"] = remote_path
+        title.text = rel
+        text_view.visible = plot.visible = hist_pick.visible = dl_btn.visible = False
+        suffix = Path(rel).suffix.lower()
+        try:
+            if suffix in TEXT_SUFFIXES:
+                text_view.set_content(await remote.read_text(remote_path))
+                text_view.props(f"language={'python' if suffix == '.py' else 'text'}")
+                text_view.visible = dl_btn.visible = True
+                where.text = f"lxplus:~/{remote_path}"
+            elif suffix == ".root":
+                local = Path(settings.local_results).expanduser() / "files" / rel
+                await remote.download(remote_path, local)
+                state["local"] = local
+                names = plotting.list_hists(local)
+                where.text = f"copied to {local}"
+                if names:
+                    hist_pick.options = names
+                    hist_pick.visible = True
+                    first = "zmumu_m" if "zmumu_m" in names else names[0]
+                    hist_pick.value = first
+                    hist_pick.update()
+                    draw(first)
+                else:
+                    ui.notify("No 1D histograms in this file (it may be an event tree).", type="info")
+            else:
+                dl_btn.visible = True
+                where.text = f"lxplus:~/{remote_path}"
+        except RemoteError as e:
+            ui.notify(f"Could not open {rel}: {e}", type="negative", multi_line=True)
+
+    async def save_copy() -> None:
+        if not state["remote"]:
+            return
+        rel = str(state["remote"]).split("/", 1)[-1]
+        local = Path(settings.local_results).expanduser() / "files" / rel
+        await guarded_notify(remote.download(str(state["remote"]), local))
+        where.text = f"copied to {local}"
+    dl_btn.on_click(save_copy)
+
+    table.on("row-click", lambda e: open_file(e.args[1]))
+
+
+async def guarded_notify(coro) -> None:
+    try:
+        await coro
+        ui.notify("Saved", type="positive")
+    except RemoteError as e:
+        ui.notify(str(e), type="negative", multi_line=True)
 
 
 def main() -> None:

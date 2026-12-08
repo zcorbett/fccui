@@ -27,7 +27,7 @@ async def test_run_zmumu(user: User, fake_env):
     user.find("Z → μμ").click()
     user.find("Run on lxplus").click()
     for _ in range(100):
-        if (Path(app.settings.local_results) / "zmumu" / "p8_ee_Zmumu_ecm91.root").exists():
+        if (Path(app.settings.local_results) / "zmumu" / "history.json").exists():
             break
         await __import__("asyncio").sleep(0.1)
     await __import__("asyncio").sleep(0.5)

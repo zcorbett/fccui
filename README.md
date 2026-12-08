@@ -38,7 +38,11 @@ Then open <http://localhost:8080> in your Windows browser.
    `root`, Tab completion. The *Load Key4hep* button sets up the FCC software.
 3. **Samples**: browse the centrally produced FCC-ee samples.
 4. **Z → μμ**: press *Run on lxplus*. The app writes an FCCAnalyses script,
-   runs it on lxplus, copies the result back and draws the dimuon mass peak.
+   runs it on lxplus, copies the result back, draws the dimuon mass peak and
+   fits it (Breit-Wigner ⊗ Gaussian) for the Z mass, width and resolution.
+   Every run is kept in a history table; click a row to bring it back.
+5. **Files**: browse your lxplus work folder. Text files open in place; ROOT
+   files are copied here and any histogram inside can be drawn.
 
 ## The pieces, in one line each
 
@@ -64,7 +68,8 @@ Then open <http://localhost:8080> in your Windows browser.
 | `fccui/terminal.py` | The in-page terminal: runs `ssh -tt` in a pseudo-terminal (pty) and wires it to xterm.js. |
 | `fccui/remote.py` | SSH: login sharing, running commands, copying files. |
 | `fccui/analyses/zmumu.py` | Writes the FCCAnalyses script for Z → μμ. |
-| `fccui/plotting.py` | Reads ROOT histograms with `uproot`, draws them with matplotlib. |
+| `fccui/plotting.py` | Reads ROOT histograms with `uproot`, draws them with matplotlib, fits the Z peak with scipy. |
+| `fccui/history.py` | Keeps the list of past runs (`~/fccui-results/zmumu/history.json`). |
 | `fccui/config.py` | Settings, saved in `~/.config/fccui/settings.json`. |
 | `tests/` | Clicks through the UI against a fake lxplus (`pip install -r requirements-dev.txt; pytest`). |
 
