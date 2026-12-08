@@ -11,22 +11,18 @@ your browser ──> fccui (Python, on your PC) ──ssh──> lxplus: Key4hep
         plots <── result ROOT files copied back <─────┘
 ```
 
-## Set up (once, in WSL)
+## Set up and start (in WSL)
 
 ```bash
 git clone https://github.com/zcorbett/fccui.git
 cd fccui
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+./run.sh
 ```
 
-## Use it
-
-```bash
-source .venv/bin/activate
-python main.py
-```
+`run.sh` creates a private Python environment (`.venv`) the first time,
+installs or updates the packages when `requirements.txt` changes, and starts
+the app. Use it every time; after a `git pull` it picks up new packages itself.
+(If it says it can't create the environment: `sudo apt install python3-venv python3-full`.)
 
 Then open <http://localhost:8080> in your Windows browser.
 
