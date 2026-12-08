@@ -1,4 +1,3 @@
 #!/bin/bash
-# Pretend to be fccanalysis: write a ROOT file with a fake Z peak.
 echo "fake fccanalysis $*"
-python3 -I "$(dirname "$0")/../mkroot.py" outputs/zmumu/p8_ee_Zmumu_ecm91.root
+python3 -I "$(dirname "$0")/../mkroot.py" "$2"

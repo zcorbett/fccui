@@ -1,0 +1,5 @@
+merge:
+  outdir: /eos/experiment/fcc/ee/generation/DelphesEvents/winter2023/IDEA/p8_ee_WW_ecm240/
+  outfiles:
+  - [events_000001.root, 100000]
+  - [events_000002.root, 100000]

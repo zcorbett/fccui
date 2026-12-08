@@ -176,3 +176,39 @@ class Remote:
     async def read_text(self, remote_path: str, max_bytes: int = 200_000) -> str:
         """Read the start of a text file on lxplus."""
         return await self.run(f"head -c {int(max_bytes)} {shlex.quote(remote_path)}")
+
+    async def run_python(self, code: str, key4hep: bool = True) -> str:
+        """Run a short Python snippet on lxplus (inside Key4hep, which has yaml, ROOT, ...)."""
+        return await self.run("python3 -c " + shlex.quote(code), key4hep=key4hep)
+
+    async def sample_info(self, sample: str) -> dict:
+        """Files, event counts and cross section of a central sample.
+
+        Reads the same catalogue FCCAnalyses uses: a merge.yaml per sample
+        (file list + events per file) and the process dictionary JSON.
+        """
+        import json as _json
+        code = f'''
+import os, json, yaml
+tag, name, pd = {self.settings.prod_tag.strip("/")!r}, {sample!r}, {self.settings.proc_dict!r}
+dirs = os.environ.get("FCCDICTSDIR", "").split(":")
+out = {{"name": name, "files": [], "events": []}}
+for d in dirs:
+    p = os.path.join(d, "yaml", tag, name, "merge.yaml")
+    if os.path.isfile(p):
+        m = yaml.safe_load(open(p))["merge"]
+        out["files"] = [m["outdir"] + f[0] for f in m["outfiles"]]
+        out["events"] = [f[1] for f in m["outfiles"]]
+        break
+for d in dirs:
+    p = os.path.join(d, pd)
+    if os.path.isfile(p):
+        out["proc"] = json.load(open(p)).get(name, {{}})
+        break
+print("@@JSON@@" + json.dumps(out))
+'''
+        text = await self.run_python(code)
+        marker = text.rfind("@@JSON@@")
+        if marker < 0:
+            raise RemoteError(text[-2000:])
+        return _json.loads(text[marker + 8:].splitlines()[0])

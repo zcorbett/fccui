@@ -1,0 +1,17 @@
+#!/bin/bash
+cat <<'X'
+input file: /eos/fake.root
+datamodel model definitions stored in this file: edm4hep
+
+###################### events ######################
+################################### 0 ###################################
+Collections:
+Name                                     ValueType                                Size  ID
+---------------------------------------- ---------------------------------------- ----- --------
+Electron                                 podio::ObjectID                          0     6b4b1e4c
+Jet                                      edm4hep::ReconstructedParticle           2     0f7a2d6b
+MissingET                                edm4hep::ReconstructedParticle           1     11223344
+Muon                                     podio::ObjectID                          2     5ad3a1f2
+Particle                                 edm4hep::MCParticle                      213   1f2e3d4c
+ReconstructedParticles                   edm4hep::ReconstructedParticle           41    a1b2c3d4
+X

@@ -23,5 +23,12 @@ if [ ! -f "$stamp" ] || [ requirements.txt -nt "$stamp" ]; then
   touch "$stamp"
 fi
 
+# Stop an older copy that is still holding port 8080, otherwise the browser
+# keeps showing the old version.
+if pkill -f 'python[0-9.]* main\.py' 2>/dev/null; then
+  echo "Stopped an older copy of the console."
+  sleep 1
+fi
+
 echo "Starting the console on http://localhost:8080  (Ctrl+C to stop)"
 exec .venv/bin/python main.py

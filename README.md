@@ -26,19 +26,33 @@ the app. Use it every time; after a `git pull` it picks up new packages itself.
 
 Then open <http://localhost:8080> in your Windows browser.
 
-1. **Connect**: enter your CERN username, press *Save settings*, copy the
-   login command into a WSL terminal and log in (password + 2FA once). The
-   badge at the top turns green. The login lasts 10 hours.
-2. **Terminal**: a full interactive shell on lxplus (or on your own WSL),
-   right in the page. Anything you'd type in WSL works here: `cd`, `vim`,
-   `root`, Tab completion. The *Load Key4hep* button sets up the FCC software.
-3. **Samples**: browse the centrally produced FCC-ee samples.
-4. **Z → μμ**: press *Run on lxplus*. The app writes an FCCAnalyses script,
-   runs it on lxplus, copies the result back, draws the dimuon mass peak and
-   fits it (Breit-Wigner ⊗ Gaussian) for the Z mass, width and resolution.
-   Every run is kept in a history table; click a row to bring it back.
-5. **Files**: browse your lxplus work folder. Text files open in place; ROOT
-   files are copied here and any histogram inside can be drawn.
+1. **Connect**: enter your CERN username, press *Save*, copy the login command
+   into a WSL terminal and log in (password + 2FA once). The ring at the top
+   turns cyan. The login lasts 10 hours.
+2. **Terminal**: a full interactive shell on lxplus (or on your own WSL) in the
+   page: `cd`, `vim`, `root`, Tab completion. *Load Key4hep* sets up the software.
+3. **Samples**: browse and filter the central FCC-ee samples; click one for its
+   files, event count and cross-section, then send it to the Inspector, the
+   Z → μμ analysis or the Builder.
+4. **Inspector**: look inside an EDM4hep file with `podio-dump`: collections,
+   their types and sizes, and the objects in any event.
+5. **Z → μμ**: run the dimuon analysis on lxplus, fit the Z peak (mass, width,
+   resolution), keep a history of runs and compare them on one plot.
+6. **Builder**: histogram any variable (p, pT, E, θ, η, φ, mass, charge,
+   multiplicity, pair mass) of muons, electrons, photons, jets, all particles or
+   missing energy, from one or many samples, with cuts. Overlay, normalise, or
+   stack scaled to a luminosity.
+7. **Jobs**: send full-sample runs to CERN's HTCondor batch system, follow
+   them, read their output and fetch the results straight into the Builder.
+8. **Files**: browse your lxplus work folder, read scripts and logs, and plot
+   any histogram in a ROOT file.
+
+Every plot has the same controls: overlay / normalise / stack, step / filled /
+points / bars, rebinning, error bars, log axes, ranges, titles and labels,
+colour palettes (including colour-blind safe), statistics box, peak fit,
+light theme for papers, and size. **⬇** downloads it as PNG, PDF or SVG, or the
+bins as **CSV** (bin edges, centre, counts and errors per series) for your own
+plotting in Python, Excel or anything else.
 
 ## The pieces, in one line each
 
@@ -59,7 +73,12 @@ Then open <http://localhost:8080> in your Windows browser.
 | File | Role |
 |---|---|
 | `main.py` | Starts the app. |
-| `fccui/app.py` | The web pages (NiceGUI). |
+| `fccui/app.py` | Page layout, Connect / Terminal / Samples panels (NiceGUI). |
+| `fccui/panels/` | Inspector, Z → μμ, Builder, Jobs and Files panels. |
+| `fccui/plotstudio.py` | The plot component: every control and every download format. |
+| `fccui/analyses/builder.py` | Writes FCCAnalyses scripts for the Builder. |
+| `fccui/jobs.py` | HTCondor submission and status. |
+| `fccui/common.py` | Settings, lxplus connection and helpers shared by panels. |
 | `fccui/theme.py` | The dark HUD look: colours, fonts, glow effects, plot style. |
 | `fccui/terminal.py` | The in-page terminal: runs `ssh -tt` in a pseudo-terminal (pty) and wires it to xterm.js. |
 | `fccui/remote.py` | SSH: login sharing, running commands, copying files. |

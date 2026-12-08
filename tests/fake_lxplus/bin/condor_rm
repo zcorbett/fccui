@@ -1,0 +1,2 @@
+#!/bin/bash
+echo "All jobs in cluster $1 have been marked for removal"

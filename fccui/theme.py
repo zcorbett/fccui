@@ -86,6 +86,8 @@ pre, .nicegui-code {{ background: rgba(0,0,0,.5) !important; border: 1px solid r
 .hud-table .q-table__bottom, .hud-table thead tr {{ border-color: rgba(62,232,255,.15) !important; }}
 .hud-table tbody td {{ border-color: rgba(62,232,255,.07) !important; }}
 .clickable tbody tr {{ cursor: pointer; }}
+.q-btn-toggle .q-btn {{ padding: 4px 12px; }}
+.q-btn-toggle {{ border: 1px solid rgba(62,232,255,.3); border-radius: 8px; }}
 .stat-unit {{ font-size: 12px; color: var(--muted); margin-left: 4px; }}
 
 /* the arc-reactor style status ring */

@@ -20,6 +20,12 @@ class Hist:
     ylabel: str
     edges: np.ndarray
     counts: np.ndarray
+    variances: np.ndarray | None = None
+
+    @property
+    def errors(self) -> np.ndarray:
+        v = self.variances if self.variances is not None else np.abs(self.counts)
+        return np.sqrt(v)
 
     @property
     def centers(self) -> np.ndarray:
@@ -42,7 +48,40 @@ def read_hist(path: Path, name: str) -> Hist:
         counts, edges = h.to_numpy()
         # ROOT titles look like "Title;x label;y label".
         parts = (h.member("fTitle") or name).split(";") + ["", ""]
-        return Hist(name, parts[0], parts[1], parts[2], edges, counts)
+        try:
+            var = np.asarray(h.variances(), dtype=float)
+        except Exception:  # noqa: BLE001 - some files carry no sumw2
+            var = None
+        return Hist(name, parts[0], parts[1], parts[2], edges, counts, var)
+
+
+def rebin(h: Hist, factor: int) -> Hist:
+    """Merge every `factor` neighbouring bins (drops leftover bins at the end)."""
+    if factor <= 1:
+        return h
+    n = (len(h.counts) // factor) * factor
+    c = h.counts[:n].reshape(-1, factor).sum(axis=1)
+    v = h.variances[:n].reshape(-1, factor).sum(axis=1) if h.variances is not None else None
+    return Hist(h.name, h.title, h.xlabel, h.ylabel, h.edges[: n + 1 : factor], c, v)
+
+
+def to_csv(items: list[tuple[str, "Hist"]]) -> str:
+    """Bin table for spreadsheets/pandas: one row per bin, counts and errors per series."""
+    import csv
+    import io
+    edges = items[0][1].edges
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    header = ["bin_low", "bin_high", "bin_center"]
+    for label, _ in items:
+        header += [f"{label}_count", f"{label}_error"]
+    w.writerow(header)
+    for i in range(len(edges) - 1):
+        row = [f"{edges[i]:.6g}", f"{edges[i + 1]:.6g}", f"{0.5 * (edges[i] + edges[i + 1]):.6g}"]
+        for _, h in items:
+            row += [f"{h.counts[i]:.8g}", f"{h.errors[i]:.6g}"]
+        w.writerow(row)
+    return buf.getvalue()
 
 
 def peak_summary(h: Hist, window: tuple[float, float] = (86.0, 96.0)) -> dict:
@@ -147,3 +186,46 @@ def fit_peak(h: Hist, window: tuple[float, float] = (80.0, 100.0)) -> PeakFit | 
 def draw_fit(fit: PeakFit, ax, color: str = "#ffb547") -> None:
     ax.plot(fit.x, fit.y, color=color, linewidth=1.6, label="Voigt fit")
     ax.legend(loc="upper left", frameon=False, fontsize=9)
+
+
+# --------------------------------------------------------------------------
+# Several samples on one plot
+# --------------------------------------------------------------------------
+PALETTE = ["#3ee8ff", "#ffb547", "#ff6bd6", "#38f9a5", "#a78bfa", "#ff4d6d", "#f5f57a"]
+
+
+def draw_many(items: list[tuple[str, Hist]], ax, mode: str = "overlay", logy: bool = False,
+              ylabel: str | None = None) -> None:
+    """mode: 'overlay' (as is), 'normalized' (each to unit area) or 'stack'."""
+    if not items:
+        return
+    edges = items[0][1].edges
+    bottom = np.zeros(len(edges) - 1)
+    for i, (label, h) in enumerate(items):
+        color = PALETTE[i % len(PALETTE)]
+        counts = h.counts.astype(float)
+        if mode == "normalized" and counts.sum() > 0:
+            counts = counts / counts.sum()
+        if mode == "stack":
+            ax.stairs(bottom + counts, edges, baseline=bottom, fill=True, alpha=0.55, color=color, label=label)
+            bottom = bottom + counts
+        else:
+            ax.stairs(counts, edges, color=color, linewidth=1.5, label=label)
+            ax.stairs(counts, edges, fill=True, alpha=0.06, color=color)
+    h0 = items[0][1]
+    ax.set_xlabel(_tex(h0.xlabel) or h0.name)
+    ax.set_ylabel(ylabel or {"normalized": "Fraction of entries", "stack": "Expected events"}.get(mode, "Entries"))
+    ax.set_title(h0.title or h0.name, loc="left", fontsize=11)
+    ax.set_xlim(edges[0], edges[-1])
+    if logy:
+        ax.set_yscale("log")
+    else:
+        ax.set_ylim(bottom=0)
+    ax.legend(frameon=False, fontsize=9)
+
+
+def figure_bytes(fig, fmt: str) -> bytes:
+    import io
+    buf = io.BytesIO()
+    fig.savefig(buf, format=fmt, dpi=200 if fmt == "png" else None, bbox_inches="tight")
+    return buf.getvalue()
