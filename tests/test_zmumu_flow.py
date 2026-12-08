@@ -24,11 +24,11 @@ async def test_run_zmumu(user: User, fake_env):
     app.settings.key4hep_setup = str(FAKE / "setup.sh")
     app.settings.local_results = str(fake_env / "results")
     await user.open("/")
-    user.find("3. Z → μμ").click()
+    user.find("Z → μμ").click()
     user.find("Run on lxplus").click()
     for _ in range(100):
         if (Path(app.settings.local_results) / "zmumu" / "p8_ee_Zmumu_ecm91.root").exists():
             break
         await __import__("asyncio").sleep(0.1)
     await __import__("asyncio").sleep(0.5)
-    await user.should_see("muon pairs")
+    await user.should_see("91.")

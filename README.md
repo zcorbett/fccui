@@ -33,8 +33,11 @@ Then open <http://localhost:8080> in your Windows browser.
 1. **Connect**: enter your CERN username, press *Save settings*, copy the
    login command into a WSL terminal and log in (password + 2FA once). The
    badge at the top turns green. The login lasts 10 hours.
-2. **Samples**: browse the centrally produced FCC-ee samples.
-3. **Z → μμ**: press *Run on lxplus*. The app writes an FCCAnalyses script,
+2. **Terminal**: a full interactive shell on lxplus (or on your own WSL),
+   right in the page. Anything you'd type in WSL works here: `cd`, `vim`,
+   `root`, Tab completion. The *Load Key4hep* button sets up the FCC software.
+3. **Samples**: browse the centrally produced FCC-ee samples.
+4. **Z → μμ**: press *Run on lxplus*. The app writes an FCCAnalyses script,
    runs it on lxplus, copies the result back and draws the dimuon mass peak.
 
 ## The pieces, in one line each
@@ -57,6 +60,8 @@ Then open <http://localhost:8080> in your Windows browser.
 |---|---|
 | `main.py` | Starts the app. |
 | `fccui/app.py` | The web pages (NiceGUI). |
+| `fccui/theme.py` | The dark HUD look: colours, fonts, glow effects, plot style. |
+| `fccui/terminal.py` | The in-page terminal: runs `ssh -tt` in a pseudo-terminal (pty) and wires it to xterm.js. |
 | `fccui/remote.py` | SSH: login sharing, running commands, copying files. |
 | `fccui/analyses/zmumu.py` | Writes the FCCAnalyses script for Z → μμ. |
 | `fccui/plotting.py` | Reads ROOT histograms with `uproot`, draws them with matplotlib. |
@@ -64,6 +69,8 @@ Then open <http://localhost:8080> in your Windows browser.
 | `tests/` | Clicks through the UI against a fake lxplus (`pip install -r requirements-dev.txt; pytest`). |
 
 ## Notes
+
+- The Terminal panel needs Linux (WSL is fine); it won't run from native Windows Python.
 
 - The default Key4hep release is `2024-03-10`, which reads the `winter2023`
   Delphes samples (pre-EDM4hep-1.0 format). Change it on the Connect tab if

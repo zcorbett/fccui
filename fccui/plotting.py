@@ -63,20 +63,22 @@ def peak_summary(h: Hist, window: tuple[float, float] = (86.0, 96.0)) -> dict:
     }
 
 
-def draw(h: Hist, ax, logy: bool = False) -> None:
-    """Draw a histogram the way particle physicists usually do (a step outline)."""
-    ax.stairs(h.counts, h.edges, fill=True, alpha=0.25, color="#1f5fa8")
-    ax.stairs(h.counts, h.edges, color="#1f5fa8", linewidth=1.4)
+def draw(h: Hist, ax, logy: bool = False, color: str = "#3ee8ff") -> None:
+    """Draw a histogram as a glowing step outline (the usual physics style)."""
+    ax.stairs(h.counts, h.edges, fill=True, alpha=0.12, color=color)
+    for width, alpha in ((7, 0.06), (4, 0.12)):  # soft glow under the line
+        ax.stairs(h.counts, h.edges, color=color, linewidth=width, alpha=alpha)
+    ax.stairs(h.counts, h.edges, color=color, linewidth=1.4)
     ax.set_xlabel(_tex(h.xlabel) or h.name)
     ax.set_ylabel(_tex(h.ylabel) or "Entries")
-    ax.set_title(h.title, loc="left", fontsize=11)
+    ax.set_title(h.title or h.name, loc="left", fontsize=11)
     ax.set_xlim(h.edges[0], h.edges[-1])
     if logy:
         ax.set_yscale("log")
     else:
         ax.set_ylim(bottom=0)
-    ax.text(0.98, 0.95, "FCC-ee simulation (Delphes IDEA)", transform=ax.transAxes,
-            ha="right", va="top", fontsize=9, style="italic")
+    ax.text(0.98, 0.95, "FCC-ee simulation · Delphes IDEA", transform=ax.transAxes,
+            ha="right", va="top", fontsize=9, style="italic", alpha=0.7)
 
 
 def _tex(label: str) -> str:

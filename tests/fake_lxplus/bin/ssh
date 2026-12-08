@@ -1,6 +1,8 @@
 #!/bin/bash
-# fake ssh for testing: handles -O check/exit, otherwise runs the last arg locally in $FAKE_HOME
+# fake ssh for testing: -O check/exit succeed; with a command run it locally, without one open a shell
 args=("$@")
 for a in "$@"; do [ "$a" = "-O" ] && exit 0; done
-cmd="${args[-1]}"
-cd "$FAKE_HOME" && HOME="$FAKE_HOME" PATH="$(dirname "$0"):$PATH" eval "$cmd"
+last="${args[-1]}"
+cd "$FAKE_HOME"
+if [[ "$last" == *@* && "$last" != *" "* ]]; then HOME="$FAKE_HOME" PS1='[fake-lxplus \W]$ ' exec bash --norc -i; fi
+HOME="$FAKE_HOME" PATH="$(dirname "$0"):$PATH" eval "$last"
