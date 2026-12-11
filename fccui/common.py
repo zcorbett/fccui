@@ -21,7 +21,8 @@ def results_dir(*parts: str) -> Path:
 def new_context() -> SimpleNamespace:
     """Per-browser-tab links between panels (e.g. 'open this sample in the builder')."""
     return SimpleNamespace(tabs=None, samples=[], inspect_file=None, use_in_builder=None,
-                           use_in_zmumu=None, show_build=None, refresh_jobs=None)
+                           use_in_zmumu=None, show_build=None, refresh_jobs=None,
+                           refresh_generated=None, reload_alp=None)
 
 
 def explain(title: str, text: str) -> None:

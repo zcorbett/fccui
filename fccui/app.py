@@ -14,8 +14,10 @@ from nicegui import ui
 
 from fccui import __version__, theme
 from fccui.common import explain, new_context, page_title, remote, require_link, settings
+from fccui.panels.alp import alp_panel
 from fccui.panels.builder import builder_panel
 from fccui.panels.files import files_panel
+from fccui.panels.generate import generate_panel
 from fccui.panels.inspector import inspector_panel
 from fccui.panels.jobs import jobs_panel
 from fccui.panels.zmumu import zmumu_panel
@@ -24,7 +26,8 @@ from fccui.terminal import PtySession, local_argv, lxplus_argv
 
 PANELS = [
     ("Connect", "hub"), ("Terminal", "terminal"), ("Samples", "blur_on"), ("Inspector", "biotech"),
-    ("Z → μμ", "insights"), ("Builder", "construction"), ("Jobs", "dns"), ("Files", "folder_open"),
+    ("Z → μμ", "insights"), ("Builder", "construction"), ("Generate", "science"), ("ALP search", "flare"),
+    ("Jobs", "dns"), ("Files", "folder_open"),
 ]
 
 
@@ -86,13 +89,22 @@ def index() -> None:
             zmumu_panel(ctx)
         with ui.tab_panel("Builder"):
             builder_panel(ctx)
+        with ui.tab_panel("Generate"):
+            generate_panel(ctx)
+        with ui.tab_panel("ALP search"):
+            alp_panel(ctx)
         with ui.tab_panel("Jobs"):
             jobs_panel(ctx)
         with ui.tab_panel("Files"):
             files_panel(ctx)
 
     # The terminal starts the first time its panel is shown (xterm.js needs to be visible).
-    tabs.on_value_change(lambda e: open_terminal() if e.value == "Terminal" else None)
+    def on_tab(e) -> None:
+        if e.value == "Terminal":
+            return open_terminal()
+        if e.value == "ALP search" and ctx.reload_alp:
+            ctx.reload_alp()
+    tabs.on_value_change(on_tab)
 
 
 # --------------------------------------------------------------------------

@@ -42,9 +42,15 @@ Then open <http://localhost:8080> in your Windows browser.
    multiplicity, pair mass) of muons, electrons, photons, jets, all particles or
    missing energy, from one or many samples, with cuts. Overlay, normalise, or
    stack scaled to a luminosity.
-7. **Jobs**: send full-sample runs to CERN's HTCondor batch system, follow
+7. **Generate**: make your own EDM4hep samples. MadGraph (with the public
+   ALP model) → Pythia8 → Delphes with the winter2023 IDEA card, one sample per
+   ALP mass, on HTCondor or a quick test on lxplus. *Prepare tools* once first.
+8. **ALP search**: e⁺e⁻ → γa, a → γγ. Exactly three photons, best photon
+   pairing for each mass hypothesis, diphoton mass for signal vs γγγ background,
+   expected significance and 95% CL coupling reach per mass (CSV download).
+9. **Jobs**: send full-sample runs to CERN's HTCondor batch system, follow
    them, read their output and fetch the results straight into the Builder.
-8. **Files**: browse your lxplus work folder, read scripts and logs, and plot
+10. **Files**: browse your lxplus work folder, read scripts and logs, and plot
    any histogram in a ROOT file.
 
 Every plot has the same controls: overlay / normalise / stack, step / filled /

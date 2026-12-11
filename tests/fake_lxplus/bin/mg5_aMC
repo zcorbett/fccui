@@ -1,0 +1,6 @@
+#!/bin/bash
+# fake MadGraph: make an LHE file with a cross-section line
+mkdir -p mg/Events/run_01
+xs=$(grep -q "e+ e- > a a a" "$1" && echo 9.5 || echo 0.0123)
+printf '<LesHouchesEvents>\n#  Integrated weight (pb)  :  %s\n</LesHouchesEvents>\n' "$xs" | gzip > mg/Events/run_01/unweighted_events.lhe.gz
+echo "fake MadGraph done ($1)"

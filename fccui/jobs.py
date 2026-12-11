@@ -93,6 +93,30 @@ queue
             "submitted": datetime.now().strftime("%d %b %H:%M"), "status": "idle"}
 
 
+async def submit_folder(remote: Remote, rel_dir: str, name: str, executable: str = "run.sh",
+                        flavour: str = "longlunch", cpus: int = 1) -> dict:
+    """Queue an already-prepared folder on lxplus whose `executable` does the work."""
+    absdir = (await remote.run(f"cd {rel_dir} && pwd")).strip().splitlines()[-1]
+    sub = f"""universe     = vanilla
+executable   = {absdir}/{executable}
+initialdir   = {absdir}
+output       = job.out
+error        = job.err
+log          = job.log
+request_cpus = {int(cpus)}
++JobFlavour  = "{flavour}"
+queue
+"""
+    await remote.upload_text(f"{rel_dir}/job.sub", sub)
+    out = await remote.run(f"cd {rel_dir} && condor_submit job.sub")
+    m = re.search(r"submitted to cluster (\d+)", out)
+    if not m:
+        raise RemoteError(f"condor_submit did not return a cluster id:\n{out}")
+    return {"id": datetime.now().strftime("%Y%m%d-%H%M%S-") + name, "cluster": m.group(1), "name": name,
+            "dir": rel_dir, "outputs": [], "flavour": flavour,
+            "submitted": datetime.now().strftime("%d %b %H:%M"), "status": "idle"}
+
+
 async def status(remote: Remote, cluster: str) -> str:
     out = await remote.run(f"condor_q {cluster} -af JobStatus 2>/dev/null; "
                            f"echo '--'; condor_history {cluster} -limit 1 -af JobStatus ExitCode 2>/dev/null || true")
